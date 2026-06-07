@@ -1,0 +1,47 @@
+# dev/Dockerfile.user — local-dev build of the user service.
+#
+# Two build modes (same as Dockerfile.aslan):
+#   1. Default (rebuild from source):  docker build -f dev/Dockerfile.user -t user:dev dev/
+#   2. Use a pre-built binary:         docker build -f dev/Dockerfile.user \
+#                                         --build-arg DEV_BINARY=user-linux-arm64 \
+#                                         -t user:dev dev/
+
+# ---------- build stage ----------
+FROM golang:1.24.1-alpine AS build
+
+WORKDIR /app
+
+ENV CGO_ENABLED=0 GOOS=linux
+ENV GOCACHE=/gocache
+
+COPY go.mod go.sum ./
+RUN apk add --no-cache git && go mod download
+
+COPY cmd cmd
+COPY pkg pkg
+
+ARG DEV_BINARY=""
+RUN --mount=type=cache,id=gobuild,target=/gocache \
+    if [ -n "$DEV_BINARY" ] && [ -f "./$DEV_BINARY" ]; then \
+        cp "./$DEV_BINARY" /user; \
+    else \
+        go build -v -o /user ./cmd/user; \
+    fi
+
+# ---------- runtime stage ----------
+FROM alpine/git:v2.36.3
+
+# alpine mirror + timezone
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories && \
+    apk add --no-cache ca-certificates git tzdata && \
+    cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
+    echo Asia/Shanghai  > /etc/timezone && \
+    apk del tzdata
+
+WORKDIR /app
+
+COPY --from=build /user .
+
+EXPOSE 80 8080
+
+ENTRYPOINT ["/app/user"]

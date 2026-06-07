@@ -1,0 +1,67 @@
+# dev/Dockerfile.aslan — local-dev build of the aslan service.
+#
+# Two build modes:
+#   1. Default (rebuild from source):  docker build -f dev/Dockerfile.aslan -t aslan:dev dev/
+#      Uses a multi-stage build with Go build-cache mount, so subsequent builds
+#      that only touch .go files re-use the cached compile.
+#
+#   2. Use a pre-built binary:        docker build -f dev/Dockerfile.aslan \
+#                                        --build-arg DEV_BINARY=aslan-linux-arm64 \
+#                                        -t aslan:dev dev/
+#      Skips the Go build entirely. Useful for quick smoke tests after you
+#      already built the binary on the host with `go build`.
+#
+# Both produce the same final image; the runtime stage is unchanged.
+
+# ---------- build stage ----------
+FROM golang:1.24.1-alpine AS build
+
+WORKDIR /app
+
+ENV CGO_ENABLED=0 GOOS=linux
+ENV GOCACHE=/gocache
+
+# dependency layer: only invalidated when go.mod / go.sum / vendor change
+COPY go.mod go.sum ./
+RUN apk add --no-cache git && go mod download
+
+# source layer
+COPY cmd cmd
+COPY pkg pkg
+
+# DEV_BINARY is a build-arg path relative to /app; when set we skip the
+# Go compile and just COPY the pre-built binary that was placed there.
+ARG DEV_BINARY=""
+RUN --mount=type=cache,id=gobuild,target=/gocache \
+    if [ -n "$DEV_BINARY" ] && [ -f "./$DEV_BINARY" ]; then \
+        cp "./$DEV_BINARY" /aslan; \
+    else \
+        go build -v -o /aslan ./cmd/aslan; \
+    fi
+
+# ---------- runtime stage ----------
+FROM alpine/git:v2.36.3
+
+ENV VERSION=1.4.0
+
+# alpine mirror + timezone
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories && \
+    apk add --no-cache ca-certificates git tzdata wget && \
+    cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
+    echo Asia/Shanghai  > /etc/timezone && \
+    apk del tzdata
+
+# install ali-acr plugin (used for ACR container registry integration)
+ARG HELM_ACR_VERSION=0.8.2
+RUN wget -q "https://resources.koderover.com/helm-acr_${HELM_ACR_VERSION}_linux_amd64.tar.gz" -O /tmp/helm-acr.tar.gz && \
+    mkdir -p /app/.helm/helmplugin/helm-acr && \
+    tar -xvzf /tmp/helm-acr.tar.gz -C /app/.helm/helmplugin/helm-acr && \
+    rm -rf /tmp/helm-acr*
+
+WORKDIR /app
+
+COPY --from=build /aslan .
+
+EXPOSE 25000 8888
+
+ENTRYPOINT ["/app/aslan"]

@@ -1,0 +1,98 @@
+# Values override for installing the Zadig chart into the `zadig-oss` namespace
+# with locally-built first-party images.
+#
+# Usage:
+#   helm install zadig-oss /Users/ray/.openclaw/workspace/zadig/zadig \
+#       --namespace zadig-oss \
+#       --create-namespace \
+#       -f /Users/ray/.openclaw/workspace/zadig/dev-env/values-override.yaml
+
+# Use the upstream registry so subchart images (dind, gloo, dex, mongo, etc.)
+# keep their valid full image references and can be pulled normally. Our
+# first-party images are tagged with the same full name locally (see the
+# `docker tag` commands in dev-env/README.md) so kubelet finds them in the
+# shared Docker daemon and never has to actually pull.
+global:
+  image:
+    registry: "koderover.tencentcloudcr.com/koderover-public"
+    pullPolicy: IfNotPresent
+
+# zadig-portal: skip (per user direction)
+frontend:
+  replicas: 0
+  image:
+    repository: zadig-portal
+    tag: 4.3.0-RELEASE.1-0601
+
+# First-party microservices — point to locally-built images
+microservice:
+  aslan:
+    image:
+      repository: aslan
+      tag: dev
+  user:
+    image:
+      repository: user
+      tag: dev
+  hubServer:
+    image:
+      repository: hub-server
+      tag: dev
+  cron:
+    image:
+      repository: cron
+      tag: dev
+  # plutus-enterprise uses the upstream image (no source in this repo)
+  plutusEnterprise:
+    image:
+      repository: plutus-enterprise
+      tag: 4.3.0-RELEASE.1
+  # hub-agent, executor, dind, etc. keep upstream defaults
+  dind:
+    image:
+      repository: docker
+      tag: 20.10.14-dind
+  hubAgent:
+    image:
+      repository: hub-agent
+      tag: 4.3.0-RELEASE.1
+  executor:
+    image:
+      repository: executor
+      tag: 4.3.0-RELEASE.1
+
+# hook (init + ua) jobs - keep upstream images
+ua:
+  image:
+    repository: ua
+    tag: 4.3.0-RELEASE.1
+init:
+  image:
+    repository: zadig-init
+    tag: 4.3.0-RELEASE.1
+
+# Bring our own infra (mongo/mysql/redis/minio) — fresh sub-installs in zadig-oss
+tags:
+  mongodb: true
+  mysql: true
+  redis: true
+  minio: true
+
+# Infra: keep defaults so the chart installs kr-mongodb, kr-mysql, kr-redis, kr-minio
+mongodb:
+  fullnameOverride: kr-mongodb
+mysql:
+  fullnameOverride: kr-mysql
+redis:
+  fullnameOverride: kr-redis
+minio:
+  fullnameOverride: kr-minio
+
+# Disable gloo (not needed for backend dev) and use the bundled nginx gateway
+proxy:
+  enable: false
+
+# Encryption key matches the cluster's existing one (so interop with the in-cluster
+# state is possible if needed)
+encryption:
+  key: 9F11B4E503C7F2B577E5F9366BDDAB64
