@@ -18,6 +18,7 @@ package util
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -26,6 +27,20 @@ import (
 	"github.com/koderover/zadig/v2/pkg/shared/client/plutusenterprise"
 	e "github.com/koderover/zadig/v2/pkg/tool/errors"
 )
+
+// licenseBypassed reports whether the local dev environment has opted to skip
+// the plutus-enterprise license gate. When true, every Check*License* helper
+// in this file returns nil immediately, so all gated features (AI, SAE,
+// delivery, enterprise registry providers, etc.) are usable in dev without a
+// running plutus-enterprise.
+//
+// Set via env:  export ZADIG_SKIP_LICENSE_CHECK=1
+//
+// IMPORTANT: never set this in a production Zadig X install. It is a
+// convenience for local development only and intentionally has no UI toggle.
+func licenseBypassed() bool {
+	return os.Getenv("ZADIG_SKIP_LICENSE_CHECK") == "1"
+}
 
 func checkGpuResourceParam(gpuLimit string) error {
 	gpuLimit = strings.ReplaceAll(gpuLimit, " ", "")
@@ -57,6 +72,9 @@ func CheckDefineResourceParam(req setting.Request, reqSpec setting.RequestSpec) 
 }
 
 func CheckZadigProfessionalLicense() error {
+	if licenseBypassed() {
+		return nil
+	}
 	licenseStatus, err := plutusenterprise.New().CheckZadigXLicenseStatus()
 	if err != nil {
 		return fmt.Errorf("failed to validate zadig license status, error: %s", err)
@@ -68,6 +86,9 @@ func CheckZadigProfessionalLicense() error {
 }
 
 func CheckZadigEnterpriseLicense() error {
+	if licenseBypassed() {
+		return nil
+	}
 	licenseStatus, err := plutusenterprise.New().CheckZadigXLicenseStatus()
 	if err != nil {
 		return fmt.Errorf("failed to validate zadig license status, error: %s", err)
@@ -96,6 +117,9 @@ func ValidateZadigEnterpriseLicense(licenseStatus *plutusenterprise.ZadigXLicens
 }
 
 func CheckZadigLicenseFeatureSae() error {
+	if licenseBypassed() {
+		return nil
+	}
 	licenseStatus, err := plutusenterprise.New().CheckZadigXLicenseStatus()
 	if err != nil {
 		return fmt.Errorf("failed to validate zadig license status, error: %s", err)
@@ -112,6 +136,9 @@ func CheckZadigLicenseFeatureSae() error {
 }
 
 func CheckZadigLicenseFeatureDelivery() error {
+	if licenseBypassed() {
+		return nil
+	}
 	licenseStatus, err := plutusenterprise.New().CheckZadigXLicenseStatus()
 	if err != nil {
 		return fmt.Errorf("failed to validate zadig license status, error: %s", err)

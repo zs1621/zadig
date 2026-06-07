@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"strings"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -87,6 +88,9 @@ func (ns *RegistryNamespace) GetRegistryAddress() (string, error) {
 }
 
 func (args *RegistryNamespace) LicenseValidate() error {
+	if os.Getenv("ZADIG_SKIP_LICENSE_CHECK") == "1" {
+		return nil
+	}
 	licenseStatus, err := plutusenterprise.New().CheckZadigXLicenseStatus()
 	if err != nil {
 		return fmt.Errorf("failed to validate zadig license status, error: %s", err)

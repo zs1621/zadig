@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -1143,6 +1144,18 @@ func GetUserCount(logger *zap.SugaredLogger) (*types.UserStatistics, error) {
 	if err != nil {
 		logger.Errorf("Failed to count user by type from db, the error is: %s", err.Error())
 		return nil, err
+	}
+
+	if os.Getenv("ZADIG_SKIP_LICENSE_CHECK") == "1" {
+		totalUser, err := orm.CountUser(repository.DB)
+		if err != nil {
+			logger.Errorf("Failed to count total user from db, the error is: %s", err.Error())
+			return nil, err
+		}
+		return &types.UserStatistics{
+			UserByType: userCountByType,
+			TotalUser:  totalUser,
+		}, nil
 	}
 
 	vendorClient := plutusenterprise.New()

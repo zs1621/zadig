@@ -18,6 +18,7 @@ package login
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -72,6 +73,9 @@ type CheckSignatureRes struct {
 }
 
 func CheckSignature(lastLoginTime int64, logger *zap.SugaredLogger) error {
+	if os.Getenv("ZADIG_SKIP_LICENSE_CHECK") == "1" {
+		return nil
+	}
 	enterpriseClient := plutusenterprise.New()
 	err := enterpriseClient.Health()
 	if err != nil {

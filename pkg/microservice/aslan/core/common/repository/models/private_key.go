@@ -18,6 +18,7 @@ package models
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/koderover/zadig/v2/pkg/microservice/aslan/config"
 	"github.com/koderover/zadig/v2/pkg/setting"
@@ -83,6 +84,9 @@ func (PrivateKey) TableName() string {
 }
 
 func (args *PrivateKey) Validate() error {
+	if os.Getenv("ZADIG_SKIP_LICENSE_CHECK") == "1" {
+		return nil
+	}
 	licenseStatus, err := plutusenterprise.New().CheckZadigXLicenseStatus()
 	if err != nil {
 		return fmt.Errorf("failed to validate zadig license status, error: %s", err)
